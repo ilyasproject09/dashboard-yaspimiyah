@@ -164,15 +164,15 @@ export function PageHeader({ title, description, action }) {
 export function Modal({ open, onClose, title, description, children, footer, wide }) {
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-4">
       <div className="fixed inset-0 bg-dark/40 backdrop-blur-sm" onClick={onClose} />
       <div
         className={cx(
-          'relative w-full bg-white rounded-2xl shadow-xl my-8',
+          'relative flex max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden bg-white rounded-2xl shadow-xl',
           wide ? 'max-w-3xl' : 'max-w-xl',
         )}
       >
-        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-border">
+        <div className="shrink-0 flex items-start justify-between gap-4 px-5 py-4 border-b border-border">
           <div>
             <h2 className="font-bold text-dark">{title}</h2>
             {description && <p className="text-xs text-muted mt-0.5">{description}</p>}
@@ -186,9 +186,9 @@ export function Modal({ open, onClose, title, description, children, footer, wid
             <X size={18} />
           </button>
         </div>
-        <div className="px-5 py-5">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">{children}</div>
         {footer && (
-          <div className="flex justify-end gap-2 px-5 py-4 border-t border-border bg-bg-soft/50 rounded-b-2xl">
+          <div className="shrink-0 flex justify-end gap-2 px-5 py-4 border-t border-border bg-bg-soft/50 rounded-b-2xl">
             {footer}
           </div>
         )}
