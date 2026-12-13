@@ -29,7 +29,30 @@ const emptyForm = {
   time: '08:00 - 12:00 WIB',
   location: '',
   excerpt: '',
+  content: [],
+  agenda: [],
+  tag: 'Terbuka untuk Umum',
+  badgeColor: 'bg-primary',
+  featured: false,
+  image: '',
 }
+
+const asLines = (value) =>
+  Array.isArray(value)
+    ? value.map((line) => String(line ?? ''))
+    : String(value || '')
+        .split(/\n+/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+
+const BADGE_OPTIONS = [
+  ['bg-primary', 'Hijau utama'],
+  ['bg-amber-500', 'Kuning'],
+  ['bg-red-500', 'Merah'],
+  ['bg-blue-600', 'Biru'],
+  ['bg-emerald-600', 'Hijau'],
+  ['bg-slate-600', 'Abu-abu'],
+]
 
 export default function Activities() {
   const { items, setItems } = useRows('activities', ACTIVITIES, mapActivity, {
@@ -42,6 +65,8 @@ export default function Activities() {
   const [form, setForm] = useState(emptyForm)
   const [confirmId, setConfirmId] = useState(null)
   const [pendingPhoto, setPendingPhoto] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const toast = useToast()
 
   const filtered = useMemo(
@@ -92,22 +117,35 @@ export default function Activities() {
   }
 
   const save = async () => {
-    if (!form.title.trim()) return
+    if (saving) return
+    if (!form.title.trim()) {
+      setSaveError('Nama Kegiatan wajib diisi.')
+      return
+    }
+    const payload = {
+      ...form,
+      content: asLines(form.content),
+      agenda: (form.agenda || []).filter((item) => item?.time?.trim() || item?.text?.trim()),
+    }
+    setSaving(true)
+    setSaveError('')
     try {
       if (editing === 'new') {
-        const row = await insertRow('activities', toActivityRow({ ...form, slug: slugify(form.title) }))
+        const row = await insertRow('activities', toActivityRow({ ...payload, slug: slugify(payload.title) }))
         setItems((list) => [mapActivity(row), ...list])
-        toast('Agenda baru ditambahkan.')
+        toast('Agenda baru tersimpan ke database.')
       } else {
-        const row = await updateRow('activities', editing, toActivityRow(form))
+        const row = await updateRow('activities', editing, toActivityRow(payload))
         setItems((list) => list.map((item) => (item.id === editing ? mapActivity(row) : item)))
-        toast('Perubahan agenda disimpan.')
+        toast('Perubahan agenda tersimpan ke database.')
       }
       setEditing(null)
+      setPendingPhoto(null)
     } catch (error) {
-      toast(errorMessage(error))
+      setSaveError(errorMessage(error))
+    } finally {
+      setSaving(false)
     }
-    setPendingPhoto(null)
   }
 
   const remove = async () => {
@@ -215,13 +253,20 @@ export default function Activities() {
         wide
         footer={
           <>
-            <Button variant="secondary" onClick={closeModal}>
+            <Button variant="secondary" onClick={closeModal} disabled={saving}>
               Batal
             </Button>
-            <Button onClick={save}>Simpan</Button>
+            <Button onClick={save} loading={saving} loadingText="Menyimpan...">
+              Simpan Agenda
+            </Button>
           </>
         }
       >
+        {saveError ? (
+          <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-[12px] font-medium text-red-700">
+            Gagal menyimpan: {saveError}
+          </p>
+        ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Nama Kegiatan" className="sm:col-span-2">
             <Input
@@ -278,12 +323,64 @@ export default function Activities() {
               <option value="done">Selesai</option>
             </Select>
           </Field>
-          <Field label="Deskripsi" className="sm:col-span-2">
+          <Field label="Deskripsi Singkat" className="sm:col-span-2">
             <Textarea
               value={form.excerpt}
               onChange={(event) => setForm({ ...form, excerpt: event.target.value })}
               rows={3}
             />
+          </Field>
+          <Field label="Isi Kegiatan" hint="Satu paragraf per baris. Teks ini tampil di halaman detail kegiatan website." className="sm:col-span-2">
+            <Textarea
+              value={Array.isArray(form.content) ? form.content.join('\n\n') : form.content || ''}
+              onChange={(event) => setForm({ ...form, content: event.target.value })}
+              rows={5}
+              placeholder="Tulis isi kegiatan, satu paragraf per baris..."
+            />
+          </Field>
+          <Field label="Rangkaian Acara" hint="Satu acara per baris, format: jam | nama acara. Contoh: 08:30 | Registrasi & pembukaan. Kosongkan bila tidak ada." className="sm:col-span-2">
+            <Textarea
+              value={(form.agenda || []).map((item) => `${item.time || ''} | ${item.text || ''}`).join('\n')}
+              onChange={(event) =>
+                setForm({
+                  ...form,
+                  agenda: event.target.value.split('\n').map((line) => {
+                    const [time = '', ...rest] = line.split('|')
+                    return { time: time.trim(), text: rest.join('|').trim() }
+                  }),
+                })
+              }
+              rows={4}
+              placeholder="08:30 | Registrasi & pembukaan"
+            />
+          </Field>
+          <Field label="Label Kegiatan">
+            <Input
+              value={form.tag || ''}
+              onChange={(event) => setForm({ ...form, tag: event.target.value })}
+              placeholder="Terbuka untuk Umum"
+            />
+          </Field>
+          <Field label="Warna Label Kategori">
+            <Select
+              value={form.badgeColor || 'bg-primary'}
+              onChange={(event) => setForm({ ...form, badgeColor: event.target.value })}
+            >
+              {BADGE_OPTIONS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Tampil sebagai Unggulan">
+            <Select
+              value={form.featured ? 'yes' : 'no'}
+              onChange={(event) => setForm({ ...form, featured: event.target.value === 'yes' })}
+            >
+              <option value="no">Tidak</option>
+              <option value="yes">Ya, unggulan</option>
+            </Select>
           </Field>
           <Field label="Foto Kegiatan" hint="Pilih foto yang sudah diunggah di halaman Galeri Foto. Kosongkan bila agenda tidak punya foto." className="sm:col-span-2">
             {pendingPhoto ? (
