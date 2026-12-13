@@ -108,15 +108,15 @@ export default function Overview() {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {stats.map((item) => {
           const Icon = item.icon
           return (
-            <Card key={item.label} className="p-5">
+            <Card key={item.label} className="p-4 sm:p-5">
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-xs font-medium text-muted">{item.label}</p>
-                  <p className="mt-2 text-2xl font-bold text-dark">{item.value}</p>
+                  <p className="mt-2 text-xl font-bold text-dark sm:text-2xl">{item.value}</p>
                   <p className="mt-1 text-[11px] text-muted">{item.note}</p>
                 </div>
                 <div className={`rounded-xl p-2.5 ${item.tone}`}>
@@ -194,7 +194,7 @@ export default function Overview() {
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader title="Aksi Cepat" description="Pintasan pekerjaan yang sering dipakai" />
-          <div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 p-4 sm:gap-3 sm:p-5 lg:grid-cols-4">
             {quickActions.map((action) => {
               const Icon = action.icon
               return (
