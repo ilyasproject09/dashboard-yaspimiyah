@@ -19,6 +19,7 @@ import Messages from './pages/Messages.jsx'
 import Settings from './pages/Settings.jsx'
 import Contact from './pages/Contact.jsx'
 import Users from './pages/Users.jsx'
+import Donations from './pages/Donations.jsx'
 
 function ProtectedLayout() {
   const [status, setStatus] = useState(isSupabaseConfigured ? 'checking' : 'ok')
@@ -56,6 +57,7 @@ export default function App() {
             <Route path="/unit" element={<Units />} />
             <Route path="/unit/:slug" element={<UnitDetail />} />
             <Route path="/pesan" element={<Messages />} />
+            <Route path="/donasi" element={<Donations />} />
             <Route path="/pengaturan" element={<Settings />} />
             <Route path="/kontak" element={<Contact />} />
             <Route path="/pengguna" element={<Users />} />

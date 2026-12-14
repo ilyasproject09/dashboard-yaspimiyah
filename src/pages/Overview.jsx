@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowUpRight,
@@ -9,8 +10,10 @@ import {
   Mail,
   Newspaper,
   Plus,
+  TrendingDown,
   TrendingUp,
   Video,
+  Wallet,
 } from 'lucide-react'
 import { Badge, Card, CardHeader, dateLabel, PageHeader } from '../components/ui.jsx'
 import {
@@ -23,6 +26,7 @@ import {
   VIDEOS,
 } from '../data/mock.js'
 import { useRows } from '../lib/useRows.js'
+import { donationSummary, loadTransactions, rupiah } from '../lib/donations.js'
 import {
   mapActivity,
   mapFacility,
@@ -57,6 +61,8 @@ export default function Overview() {
   })
   const { items: facilities } = useRows('facilities', FACILITIES, mapFacility)
   const { items: videos } = useRows('videos', VIDEOS, mapVideo)
+  // UI saja: saldo dibaca dari data transaksi donasi di browser.
+  const donation = useMemo(() => donationSummary(loadTransactions()), [])
 
   const stats = [
     {
@@ -107,6 +113,43 @@ export default function Overview() {
           </Link>
         }
       />
+
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <Card>
+          <div className="p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted">Total Saldo</p>
+              <span className="rounded-lg bg-primary/10 p-1.5 text-primary"><Wallet size={16} /></span>
+            </div>
+            <p className="text-xl font-extrabold text-dark">{rupiah(donation.balance)}</p>
+            <p className="mt-1 text-xs text-muted">Saldo saat ini dari transaksi Selesai</p>
+          </div>
+        </Card>
+        <Card>
+          <div className="p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted">Total Pengeluaran</p>
+              <span className="rounded-lg bg-red-50 p-1.5 text-red-500"><TrendingDown size={16} /></span>
+            </div>
+            <p className="text-xl font-extrabold text-dark">{rupiah(donation.keluar)}</p>
+            <p className="mt-1 text-xs text-muted">Penyaluran dan pengeluaran selesai</p>
+          </div>
+        </Card>
+        <Link to="/donasi" className="group block">
+          <Card className="h-full border-primary/30 bg-primary/5 transition hover:border-primary hover:bg-primary/10">
+            <div className="flex h-full flex-col justify-between p-5">
+              <div className="mb-3 flex items-center justify-between">
+                <p className="text-xs font-semibold uppercase tracking-wider text-primary">Pintasan Donasi</p>
+                <span className="rounded-lg bg-primary p-1.5 text-white"><Wallet size={16} /></span>
+              </div>
+              <div>
+                <p className="font-display text-lg font-extrabold text-dark">Kelola Uang Donasi</p>
+                <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-primary">Buka halaman donasi <ArrowUpRight size={14} className="transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></p>
+              </div>
+            </div>
+          </Card>
+        </Link>
+      </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {stats.map((item) => {

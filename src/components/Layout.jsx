@@ -5,6 +5,7 @@ import {
   CalendarDays,
   ExternalLink,
   GraduationCap,
+  HeartHandshake,
   Images,
   LayoutDashboard,
   LogOut,
@@ -56,6 +57,10 @@ const sections = [
     items: [{ to: '/pesan', label: 'Pesan Masuk', icon: Mail }],
   },
   {
+    label: 'Keuangan',
+    items: [{ to: '/donasi', label: 'Transaksi Donasi', icon: HeartHandshake }],
+  },
+  {
     label: 'Pengaturan',
     items: [
       { to: '/pengaturan', label: 'Pengaturan Situs', icon: Settings },
@@ -75,6 +80,7 @@ const titleMap = [
   ['/struktur', 'Struktur & Pengurus'],
   ['/unit', 'Unit Pendidikan'],
   ['/pesan', 'Pesan Masuk'],
+  ['/donasi', 'Transaksi Donasi'],
   ['/pengaturan', 'Pengaturan Situs'],
   ['/kontak', 'Kontak & Sosial'],
   ['/pengguna', 'Pengguna'],
