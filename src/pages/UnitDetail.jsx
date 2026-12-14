@@ -1036,12 +1036,22 @@ export default function UnitDetail() {
               }
             />
             <div className="space-y-3 p-5">
-              <Field label="Jumlah Peserta (untuk kartu daftar unit)">
+              <Field
+                label="Jumlah Siswa (input manual admin)"
+                hint="Angka ini tersimpan ke database (kolom students) saat klik Simpan, lalu tampil di kartu unit, halaman Beranda, Profil, dan detail unit di website. Bila diubah, angka Siswa/Santri/Peserta Didik pada statistik ikut berubah otomatis."
+              >
                 <Input
                   type="number"
                   min="0"
+                  step="1"
+                  inputMode="numeric"
                   value={form.students ?? 0}
-                  onChange={(event) => setForm({ ...form, students: Number(event.target.value) || 0 })}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      students: Math.max(0, Math.trunc(Number(event.target.value) || 0)),
+                    }))
+                  }
                 />
               </Field>
               {(form.stats || []).map((stat, index) => (

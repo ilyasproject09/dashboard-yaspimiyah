@@ -1,6 +1,7 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, GraduationCap, Users } from 'lucide-react'
-import { Badge, Card, PageHeader, Toggle } from '../components/ui.jsx'
+import { ArrowRight, GraduationCap, Save, Users } from 'lucide-react'
+import { Badge, Button, Card, Input, PageHeader, Toggle } from '../components/ui.jsx'
 import { UNITS } from '../data/mock.js'
 import { useRows } from '../lib/useRows.js'
 import { errorMessage, updateRow } from '../lib/db.js'
@@ -13,7 +14,33 @@ export default function Units() {
     ascending: true,
   })
   const toast = useToast()
-  const totalStudents = units.reduce((total, unit) => total + unit.students, 0)
+  const [drafts, setDrafts] = useState({})
+  const [savingId, setSavingId] = useState(null)
+  const totalStudents = units.reduce((total, unit) => total + (Number(unit.students) || 0), 0)
+
+  // Simpan jumlah siswa manual satu unit ke kolom students di database.
+  // Dashboard mengirim seluruh baris unit agar data lain tidak hilang.
+  const saveStudents = async (unit) => {
+    const students = Math.max(0, Math.trunc(Number(drafts[unit.id] ?? unit.students) || 0))
+    if (students === Number(unit.students)) {
+      toast('Jumlah siswa belum berubah.')
+      return
+    }
+    const previous = unit.students
+    setSavingId(unit.id)
+    setItems((list) => list.map((item) => (item.id === unit.id ? { ...item, students } : item)))
+    try {
+      const row = await updateRow('units', unit.id, toUnitRow({ ...unit, students }))
+      setItems((list) => list.map((item) => (item.id === unit.id ? mapUnit(row) : item)))
+      setDrafts((current) => ({ ...current, [unit.id]: mapUnit(row).students }))
+      toast(`Jumlah siswa ${unit.shortName || unit.name} disimpan: ${students}. Tampil di website.`)
+    } catch (error) {
+      setItems((list) => list.map((item) => (item.id === unit.id ? { ...item, students: previous } : item)))
+      toast(errorMessage(error))
+    } finally {
+      setSavingId(null)
+    }
+  }
 
   const togglePublished = async (unit) => {
     const published = !unit.published
@@ -71,9 +98,36 @@ export default function Units() {
 
             <div className="mt-3 flex items-center gap-3 text-[11px] text-muted">
               <span className="inline-flex items-center gap-1">
-                <Users size={12} /> {unit.students} peserta
+                <Users size={12} /> {unit.programCount} program
               </span>
-              <span>{unit.programCount} program</span>
+              <span className="text-muted">Pengaturan jumlah siswa ada di bawah</span>
+            </div>
+
+            <div className="mt-3 rounded-xl bg-bg-soft px-3 py-2.5">
+              <label htmlFor={`students-${unit.id}`} className="block text-[11px] font-semibold text-dark">
+                Jumlah siswa (input manual admin)
+              </label>
+              <div className="mt-1.5 flex items-center gap-2">
+                <Input
+                  id={`students-${unit.id}`}
+                  type="number"
+                  min="0"
+                  step="1"
+                  inputMode="numeric"
+                  className="w-24 text-center font-bold"
+                  value={drafts[unit.id] ?? unit.students ?? 0}
+                  disabled={savingId === unit.id}
+                  onChange={(event) => setDrafts((current) => ({ ...current, [unit.id]: event.target.value }))}
+                  onKeyDown={(event) => { if (event.key === 'Enter') saveStudents(unit) }}
+                />
+                <span className="text-[11px] text-muted">siswa / santri</span>
+                <Button size="sm" onClick={() => saveStudents(unit)} loading={savingId === unit.id} loadingText="Menyimpan...">
+                  <Save size={13} /> Simpan siswa
+                </Button>
+              </div>
+              <p className="mt-1 text-[11px] text-muted">
+                Tersimpan saat tombol ditekan. Angka ini tampil di kartu unit dan halaman detail unit website.
+              </p>
             </div>
 
             <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
@@ -94,7 +148,7 @@ export default function Units() {
       </div>
 
       <p className="mt-5 rounded-xl border border-dashed border-border bg-white px-4 py-3 text-xs text-muted">
-        Tombol tampil/sembunyikan langsung menyimpan status publikasi ke Supabase.
+        Tombol tampil/sembunyikan langsung menyimpan status publikasi ke Supabase. Jumlah siswa disimpan per unit ke database lalu tampil di website.
       </p>
     </div>
   )

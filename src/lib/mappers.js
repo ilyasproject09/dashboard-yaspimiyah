@@ -15,6 +15,23 @@ export function slugify(text = '') {
     .replace(/^-|-$/g, '')
 }
 
+// Jumlah siswa (input manual admin) adalah sumber kebenaran untuk angka
+// siswa/santri/peserta didik di kartu statistik. Sinkronkan ke stats[]
+// supaya dashboard dan website menampilkan angka yang sama.
+const STUDENT_LABEL = /santri|siswa|peserta didik/i
+
+export function withStudentCount(stats, students) {
+  const list = Array.isArray(stats) ? stats : []
+  const count = Number(students) || 0
+  if (!count) return list.map((stat) => ({ ...stat, value: String(stat?.value ?? '') }))
+  if (list.some((stat) => STUDENT_LABEL.test(String(stat?.label || '')))) {
+    return list.map((stat) =>
+      STUDENT_LABEL.test(String(stat?.label || '')) ? { ...stat, value: String(count) } : stat,
+    )
+  }
+  return [{ id: 1, label: 'Siswa', value: String(count) }, ...list]
+}
+
 export function mapNews(row) {
   return {
     id: row.id,
@@ -133,11 +150,11 @@ export function mapUnit(row) {
     logo: row.logo || fallback.logo || '',
     heroImage: row.hero_image || fallback.heroImage || '',
     published: Boolean(row.published),
-    students: row.students || fallback.students || 0,
+    students: Number(row.students) > 0 ? Number(row.students) : fallback.students || 0,
     programCount: programs.length || row.program_count || fallback.programCount || 0,
     sortOrder: row.sort_order || 0,
     features: pick(data.features, fallback.features) || [],
-    stats: pick(data.stats, fallback.stats) || [],
+    stats: withStudentCount(pick(data.stats, fallback.stats) || [], Number(row.students) > 0 ? Number(row.students) : fallback.students || 0),
     programLabel: pick(data.programLabel, fallback.programLabel) || '',
     programsTitle: pick(data.programsTitle, fallback.programsTitle) || '',
     programsText: pick(data.programsText, fallback.programsText) || '',
@@ -155,10 +172,11 @@ export function mapUnit(row) {
 }
 
 export function toUnitRow(unit) {
+  const students = Math.max(0, Math.trunc(Number(unit.students) || 0))
   const data = {
     ...(unit.data || {}),
     features: unit.features,
-    stats: unit.stats,
+    stats: withStudentCount(unit.stats, students),
     programLabel: unit.programLabel,
     programsTitle: unit.programsTitle,
     programsText: unit.programsText,
@@ -187,7 +205,7 @@ export function toUnitRow(unit) {
     logo: unit.logo || '',
     hero_image: unit.heroImage || '',
     published: Boolean(unit.published),
-    students: Number(unit.students) || 0,
+    students,
     program_count: Number(unit.programCount) || 0,
     sort_order: Number(unit.sortOrder) || 0,
     data,
@@ -225,9 +243,9 @@ export function mapVideo(row) {
     file: row.file || '',
     thumbnail: row.thumbnail || '',
     duration: row.duration || '',
+    description: row.description || '',
     // Dipakai tombol "Tampil di Beranda" pada halaman Video.
     featured: Boolean(row.featured),
-    description: row.description || '',
     sortOrder: row.sort_order || 0,
   }
 }
