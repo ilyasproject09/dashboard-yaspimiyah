@@ -1,11 +1,10 @@
-// Unggah file foto/video dari perangkat ke Supabase Storage (bucket "media").
-// File disimpan di folder sesuai jenisnya: gallery/ untuk foto, videos/ untuk video.
-// Yang disimpan ke database adalah URL publiknya.
+// Unggah file foto dari perangkat ke Supabase Storage (bucket "media").
+// File disimpan di folder gallery/. Yang disimpan ke database adalah URL publiknya.
+// Video tidak diunggah lagi: dashboard memakai URL YouTube.
 import { supabase } from './supabase.js'
 import { withLoading } from './loading.js'
 
 export const FOLDER_PHOTO = 'gallery'
-export const FOLDER_VIDEO = 'videos'
 
 const sanitize = (name) =>
   name

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Play, Plus, Star, Trash2, Video, X } from 'lucide-react'
+import { Pencil, Play, Plus, Star, Trash2, Video, X } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -13,18 +13,15 @@ import {
   Textarea,
   useToast,
 } from '../components/ui.jsx'
-import FileDropzone, { UploadSpinner } from '../components/FileDropzone.jsx'
 import { DIVISIONS, VIDEOS } from '../data/mock.js'
 import ImageField from '../components/ImageField.jsx'
 import { useRows } from '../lib/useRows.js'
 import { deleteRow, errorMessage, insertRow, updateRow } from '../lib/db.js'
 import { mapVideo } from '../lib/mappers.js'
-import { FOLDER_VIDEO, formatFileSize, removeMediaByUrl, uploadMedia } from '../lib/storage.js'
-import { MAX_UPLOAD_BYTES, MAX_VIDEO_SECONDS, prepareVideoForUpload } from '../lib/videoTrim.js'
+import { removeMediaByUrl } from '../lib/storage.js'
+import { normalizeYouTubeUrl, youtubeEmbedUrl, youtubeThumbnailUrl } from '../lib/youtube.js'
 
-const MAX_VIDEO_BYTES = 200 * 1024 * 1024
-
-const emptyForm = { title: '', division: 'Yayasan', file: '', thumbnail: '', description: '' }
+const emptyForm = { title: '', url: '', division: 'Yayasan', thumbnail: '', description: '' }
 
 export default function Videos() {
   const { items, setItems } = useRows('videos', VIDEOS, mapVideo, {
@@ -35,65 +32,75 @@ export default function Videos() {
   const [open, setOpen] = useState(false)
   const [confirmId, setConfirmId] = useState(null)
   const [playing, setPlaying] = useState(null)
-  const [file, setFile] = useState(null)
+  const [editingId, setEditingId] = useState(null)
   const [saving, setSaving] = useState(false)
   const toast = useToast()
 
   const openForm = () => {
+    setEditingId(null)
     setForm(emptyForm)
-    setFile(null)
+    setOpen(true)
+  }
+
+  // Isi form dengan data kartu yang mau diubah.
+  const openEdit = (item) => {
+    setEditingId(item.id)
+    setForm({
+      title: item.title || '',
+      url: item.file || '',
+      division: item.division || 'Yayasan',
+      thumbnail: item.thumbnail || '',
+      description: item.description || '',
+    })
     setOpen(true)
   }
 
   const closeForm = () => {
     if (saving) return
     setOpen(false)
-    setFile(null)
+    setEditingId(null)
   }
 
   const save = async () => {
     if (saving) return
-    const title = form.title.trim() || file?.name.replace(/\.[^.]+$/, '') || ''
-    if (!title) return
+    const editing = items.find((video) => video.id === editingId)
+    const title = form.title.trim()
+    const url = normalizeYouTubeUrl(form.url)
+    // Video lama berisi path file MP4. Path itu boleh dipakai lagi tanpa diubah.
+    const file =
+      url || (editing && form.url.trim() === editing.file ? editing.file : '')
+    if (!title) {
+      toast('Isi judul video terlebih dahulu.')
+      return
+    }
+    if (!file) {
+      toast('URL YouTube tidak valid. Salin URL dari halaman video YouTube, lalu tempel di sini.')
+      return
+    }
     setSaving(true)
-    let uploaded = null
-    let prepared = null
     try {
-      let videoFile = form.file.trim()
-      if (file) {
-        // Video lebih dari 2 menit dipotong ke 2 menit pertama sebelum diunggah.
-        // Video yang masih di atas 48 MB ditolak, tidak diperkecil.
-        prepared = await prepareVideoForUpload(file)
-        uploaded = await uploadMedia(FOLDER_VIDEO, prepared.file)
-        videoFile = uploaded.url
-      }
-      if (!videoFile) throw { message: 'Pilih file video atau isi path file terlebih dahulu.' }
-      const row = await insertRow('videos', {
+      const payload = {
         title,
         division: form.division,
-        file: videoFile,
+        file,
         description: form.description,
         thumbnail: form.thumbnail || '',
-        duration: '',
-        sort_order: 0,
-      })
-      setItems((list) => [...list, mapVideo(row)])
-      setOpen(false)
-      setForm(emptyForm)
-      setFile(null)
-      toast(
-        prepared?.trimmed
-          ? `Video dipotong ke ${Math.round(MAX_VIDEO_SECONDS / 60)} menit, lalu diunggah.`
-          : 'Video ditambahkan.',
-      )
-    } catch (error) {
-      if (uploaded) {
-        try {
-          await removeMediaByUrl(uploaded.url)
-        } catch {
-          // diamkan: file yatim tidak tampil di website mana pun
-        }
+        duration: editing?.duration || '',
+        sort_order: editing?.sortOrder || 0,
       }
+      if (editing) {
+        const row = await updateRow('videos', editing.id, payload)
+        setItems((list) => list.map((video) => (video.id === editing.id ? mapVideo(row) : video)))
+        toast('Video diperbarui.')
+      } else {
+        const row = await insertRow('videos', payload)
+        setItems((list) => [...list, mapVideo(row)])
+        toast('Video YouTube ditambahkan.')
+      }
+      setOpen(false)
+      setEditingId(null)
+      setForm(emptyForm)
+    } catch (error) {
       toast(errorMessage(error))
     } finally {
       setSaving(false)
@@ -124,6 +131,7 @@ export default function Videos() {
     const item = items.find((video) => video.id === confirmId)
     try {
       await deleteRow('videos', confirmId)
+      // Hanya file lama di Storage yang dihapus. URL YouTube tidak disentuh.
       if (item) await removeMediaByUrl(item.file)
       setItems((list) => list.filter((video) => video.id !== confirmId))
       setConfirmId(null)
@@ -142,11 +150,13 @@ export default function Videos() {
     .map((name) => ({ name, list: items.filter((item) => item.division === name) }))
     .filter((group) => group.list.length > 0)
 
+  const playingEmbedUrl = playing ? youtubeEmbedUrl(playing.file) : ''
+
   return (
     <div>
       <PageHeader
         title="Video Dokumentasi"
-        description="Kelola video kegiatan per divisi. Video tampil di halaman /video website. Video bertanda VIDEO BERANDA tampil di beranda website."
+        description="Kelola video kegiatan per divisi lewat URL YouTube. Video tampil di halaman /video website. Video bertanda VIDEO BERANDA tampil di beranda website."
         action={
           <Button onClick={openForm}>
             <Plus size={16} /> Tambah Video
@@ -159,7 +169,7 @@ export default function Videos() {
           <EmptyState
             icon={<Video size={40} />}
             title="Belum ada video"
-            description="Tambahkan dokumentasi video kegiatan yayasan."
+            description="Tambahkan dokumentasi video kegiatan yayasan dari YouTube."
           />
         </Card>
       ) : (
@@ -171,81 +181,83 @@ export default function Videos() {
                 <span className="text-xs text-muted">{group.list.length} video</span>
               </div>
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {group.list.map((item) => (
-            <Card key={item.id} className={`overflow-hidden ${item.featured ? 'ring-2 ring-amber-400' : ''}`}>
-              <div className="relative flex aspect-video items-center justify-center bg-dark/90">
-                {item.featured && (
-                  <span className="absolute left-2 top-2 z-20 flex items-center gap-1 rounded-md bg-amber-400 px-2 py-0.5 text-[10px] font-bold text-dark shadow">
-                    <Star size={10} className="fill-current" /> VIDEO BERANDA
-                  </span>
-                )}
-                {item.thumbnail ? (
-                  <button
-                    type="button"
-                    onClick={() => item.file && setPlaying(item)}
-                    className="group absolute inset-0 block h-full w-full cursor-pointer"
-                    aria-label={`Putar video ${item.title}`}
-                  >
-                    <img
-                      src={item.thumbnail}
-                      alt={item.title}
-                      className="h-full w-full object-cover"
-                    />
-                    <span className="absolute inset-0 flex items-center justify-center bg-dark/0 transition group-hover:bg-dark/20">
-                      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/90 text-dark shadow transition group-hover:scale-105">
-                        <Play size={18} />
-                      </span>
-                    </span>
-                  </button>
-                ) : item.file ? (
-                  <>
-                    <video
-                      src={item.file}
-                      preload="metadata"
-                      muted
-                      playsInline
-                      className="absolute inset-0 h-full w-full object-cover"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setPlaying(item)}
-                      className="group absolute inset-0 flex h-full w-full items-center justify-center cursor-pointer"
-                      aria-label={`Putar video ${item.title}`}
-                    >
-                      <span className="relative z-10 flex h-12 w-12 items-center justify-center rounded-full bg-white/90 text-dark shadow transition group-hover:scale-105">
-                        <Play size={18} />
-                      </span>
-                    </button>
-                  </>
-                ) : (
-                  <Video size={30} className="text-white/50" />
-                )}
-                <span className="absolute bottom-2 right-2 rounded-md bg-dark/70 px-2 py-0.5 text-[10px] text-white">
-                  MP4
-                </span>
-              </div>
-              <div className="p-4">
-                <Badge tone="blue">{item.division}</Badge>
-                <p className="mt-2 text-sm font-semibold text-dark">{item.title}</p>
-                <p className="mt-1 line-clamp-2 text-[11px] text-muted">{item.description}</p>
-                <p className="mt-2 truncate text-[10px] text-slate-400">{item.file}</p>
-                <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-border pt-3">
-                  <Button
-                    variant={item.featured ? 'warning' : 'secondary'}
-                    size="sm"
-                    onClick={() => setFeatured(item)}
-                    title={item.featured ? 'Hapus tanda video beranda' : 'Tampilkan video ini di beranda website'}
-                  >
-                    <Star size={13} className={item.featured ? 'fill-current' : ''} />
-                    {item.featured ? 'Lepas dari Beranda' : 'Jadikan Video Beranda'}
-                  </Button>
-                  <Button variant="danger" size="sm" onClick={() => setConfirmId(item.id)}>
-                    <Trash2 size={13} /> Hapus
-                  </Button>
-                </div>
-              </div>
-            </Card>
-          ))}
+                {group.list.map((item) => {
+                  const thumbnail = item.thumbnail || youtubeThumbnailUrl(item.file)
+                  const isYouTube = Boolean(youtubeEmbedUrl(item.file))
+                  return (
+                    <Card key={item.id} className={`overflow-hidden ${item.featured ? 'ring-2 ring-amber-400' : ''}`}>
+                      <div className="relative flex aspect-video items-center justify-center bg-dark/90">
+                        {item.featured && (
+                          <span className="absolute left-2 top-2 z-20 flex items-center gap-1 rounded-md bg-amber-400 px-2 py-0.5 text-[10px] font-bold text-dark shadow">
+                            <Star size={10} className="fill-current" /> VIDEO BERANDA
+                          </span>
+                        )}
+                        {thumbnail ? (
+                          <button
+                            type="button"
+                            onClick={() => setPlaying(item)}
+                            className="group absolute inset-0 block h-full w-full cursor-pointer"
+                            aria-label={`Putar video ${item.title}`}
+                          >
+                            <img src={thumbnail} alt={item.title} className="h-full w-full object-cover" />
+                            <span className="absolute inset-0 flex items-center justify-center bg-dark/0 transition group-hover:bg-dark/20">
+                              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/90 text-dark shadow transition group-hover:scale-105">
+                                <Play size={18} />
+                              </span>
+                            </span>
+                          </button>
+                        ) : item.file ? (
+                          <>
+                            <video
+                              src={item.file}
+                              preload="metadata"
+                              muted
+                              playsInline
+                              className="absolute inset-0 h-full w-full object-cover"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setPlaying(item)}
+                              className="group absolute inset-0 flex h-full w-full items-center justify-center cursor-pointer"
+                              aria-label={`Putar video ${item.title}`}
+                            >
+                              <span className="relative z-10 flex h-12 w-12 items-center justify-center rounded-full bg-white/90 text-dark shadow transition group-hover:scale-105">
+                                <Play size={18} />
+                              </span>
+                            </button>
+                          </>
+                        ) : (
+                          <Video size={30} className="text-white/50" />
+                        )}
+                        <span className="absolute bottom-2 right-2 z-20 rounded-md bg-dark/70 px-2 py-0.5 text-[10px] text-white">
+                          {isYouTube ? 'YOUTUBE' : 'MP4'}
+                        </span>
+                      </div>
+                      <div className="p-4">
+                        <Badge tone="blue">{item.division}</Badge>
+                        <p className="mt-2 text-sm font-semibold text-dark">{item.title}</p>
+                        <p className="mt-1 line-clamp-2 text-[11px] text-muted">{item.description}</p>
+                        <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-border pt-3">
+                          <Button variant="secondary" size="sm" onClick={() => openEdit(item)}>
+                            <Pencil size={13} /> Edit
+                          </Button>
+                          <Button
+                            variant={item.featured ? 'warning' : 'secondary'}
+                            size="sm"
+                            onClick={() => setFeatured(item)}
+                            title={item.featured ? 'Hapus tanda video beranda' : 'Tampilkan video ini di beranda website'}
+                          >
+                            <Star size={13} className={item.featured ? 'fill-current' : ''} />
+                            {item.featured ? 'Lepas dari Beranda' : 'Jadikan Video Beranda'}
+                          </Button>
+                          <Button variant="danger" size="sm" onClick={() => setConfirmId(item.id)}>
+                            <Trash2 size={13} /> Hapus
+                          </Button>
+                        </div>
+                      </div>
+                    </Card>
+                  )
+                })}
               </div>
             </div>
           ))}
@@ -255,41 +267,28 @@ export default function Videos() {
       <Modal
         open={open}
         onClose={closeForm}
-        title="Tambah Video"
-        description="Pilih file video dari perangkat Anda, atau isi path file yang sudah ada."
+        title={editingId !== null ? 'Edit Video' : 'Tambah Video'}
+        description="Tempel URL video dari YouTube. Video tidak diunggah ke server."
         footer={
           <>
             <Button variant="secondary" onClick={closeForm} disabled={saving}>
               Batal
             </Button>
-            <Button onClick={save} disabled={saving || (!file && !form.file.trim())}>
-              {saving ? <UploadSpinner text="Mengunggah video..." /> : 'Tambah Video'}
+            <Button onClick={save} disabled={saving || !form.title.trim() || !form.url.trim()}>
+              {saving ? 'Menyimpan...' : editingId !== null ? 'Simpan Perubahan' : 'Tambah Video'}
             </Button>
           </>
         }
       >
         <div className="space-y-4">
           <Field
-            label="File Video dari Perangkat"
-            hint={`MP4/WebM, maks ${formatFileSize(MAX_VIDEO_BYTES)}. Video lebih dari ${Math.round(MAX_VIDEO_SECONDS / 60)} menit dipotong ke ${Math.round(MAX_VIDEO_SECONDS / 60)} menit pertama. Hasil potongan harus di bawah ${formatFileSize(MAX_UPLOAD_BYTES)}; video tidak diperkecil otomatis.`}
+            label="URL Video YouTube"
+            hint="Contoh: https://www.youtube.com/watch?v=xxxxxxxxxxx atau https://youtu.be/xxxxxxxxxxx"
           >
-            <FileDropzone
-              accept="video/*"
-              maxBytes={MAX_VIDEO_BYTES}
-              label="Pilih video dari perangkat"
-              hint={`MP4/WebM, maks ${formatFileSize(MAX_VIDEO_BYTES)}. Video panjang dipotong ke ${Math.round(MAX_VIDEO_SECONDS / 60)} menit. Ukuran akhir harus di bawah ${formatFileSize(MAX_UPLOAD_BYTES)}.`}
-              previewKind="video"
-              disabled={saving}
-              onFile={(picked) => {
-                setFile(picked)
-                if (!form.title.trim()) {
-                  setForm((currentForm) => ({
-                    ...currentForm,
-                    title: picked.name.replace(/\.[^.]+$/, ''),
-                  }))
-                }
-              }}
-              onClear={() => setFile(null)}
+            <Input
+              value={form.url}
+              onChange={(event) => setForm({ ...form, url: event.target.value })}
+              placeholder="https://www.youtube.com/watch?v=..."
             />
           </Field>
           <Field label="Judul Video">
@@ -308,12 +307,6 @@ export default function Videos() {
               ))}
             </Select>
           </Field>
-          <Field label="Path File Video (bila tidak mengunggah file)" hint="Contoh: /Assets/pesantren/vidio/reuni.mp4">
-            <Input
-              value={form.file}
-              onChange={(event) => setForm({ ...form, file: event.target.value })}
-            />
-          </Field>
           <Field label="Deskripsi">
             <Textarea
               value={form.description}
@@ -321,7 +314,10 @@ export default function Videos() {
               rows={3}
             />
           </Field>
-          <Field label="Gambar Sampul (opsional)" hint="Pilih foto dari Galeri. Bila kosong, frame pertama video dipakai sebagai gambar sampul.">
+          <Field
+            label="Gambar Sampul (opsional)"
+            hint="Pilih foto dari Galeri. Bila kosong, gambar sampul diambil dari YouTube."
+          >
             <ImageField
               value={form.thumbnail || ''}
               onChange={(value) => setForm((current) => ({ ...current, thumbnail: value }))}
@@ -342,7 +338,17 @@ export default function Videos() {
           </Button>
         }
       >
-        {playing?.file && (
+        {playingEmbedUrl ? (
+          <div className="aspect-video w-full overflow-hidden rounded-xl bg-black">
+            <iframe
+              src={playingEmbedUrl}
+              title={playing?.title || 'Video YouTube'}
+              className="h-full w-full"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+            />
+          </div>
+        ) : playing?.file ? (
           <video
             key={playing.file}
             src={playing.file}
@@ -351,7 +357,7 @@ export default function Videos() {
             playsInline
             className="w-full max-h-[70vh] rounded-xl bg-black"
           />
-        )}
+        ) : null}
       </Modal>
 
       <Modal
