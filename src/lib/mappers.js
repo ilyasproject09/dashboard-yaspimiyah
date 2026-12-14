@@ -225,6 +225,8 @@ export function mapVideo(row) {
     file: row.file || '',
     thumbnail: row.thumbnail || '',
     duration: row.duration || '',
+    // Dipakai tombol "Tampil di Beranda" pada halaman Video.
+    featured: Boolean(row.featured),
     description: row.description || '',
     sortOrder: row.sort_order || 0,
   }

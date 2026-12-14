@@ -8,6 +8,7 @@ const cx = (...classes) => classes.filter(Boolean).join(' ')
 const buttonStyles = {
   primary: 'bg-primary text-white hover:bg-primary-dark shadow-sm',
   secondary: 'bg-white text-dark border border-border hover:bg-bg-soft',
+  warning: 'bg-amber-400 text-dark border border-amber-400 hover:bg-amber-300 shadow-sm',
   ghost: 'text-dark hover:bg-bg-soft',
   danger: 'bg-red-50 text-red-600 border border-red-200 hover:bg-red-100',
 }
