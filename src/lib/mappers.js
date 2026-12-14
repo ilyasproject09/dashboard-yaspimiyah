@@ -37,14 +37,17 @@ export function mapNews(row) {
 }
 
 export function toNewsRow(item) {
+  // date_label selalu dihitung dari date. Form dashboard tidak punya kolom
+  // label sendiri, jadi label lama tidak boleh ikut tersimpan saat tanggal diubah.
+  const date = item.date || new Date().toISOString().slice(0, 10)
   return {
     slug: item.slug || slugify(item.title),
     title: item.title,
     excerpt: item.excerpt || '',
     content: item.content || [],
     category: item.category || '',
-    date: item.date || new Date().toISOString().slice(0, 10),
-    date_label: item.dateLabel || formatDateLabel(item.date),
+    date,
+    date_label: formatDateLabel(date),
     author: item.author || '',
     author_role: item.authorRole || '',
     read_time: item.readTime || '',
@@ -79,14 +82,17 @@ export function mapActivity(row) {
 }
 
 export function toActivityRow(item) {
+  // Sama seperti berita: date_label dihitung ulang dari date supaya website
+  // tidak menampilkan tanggal lama setelah agenda diubah dari dashboard.
+  const date = item.date || new Date().toISOString().slice(0, 10)
   return {
     slug: item.slug || slugify(item.title),
     title: item.title,
     category: item.category || '',
     division: item.division || '',
     status: item.status || 'upcoming',
-    date: item.date || new Date().toISOString().slice(0, 10),
-    date_label: item.dateLabel || formatDateLabel(item.date),
+    date,
+    date_label: formatDateLabel(date),
     time: item.time || '',
     location: item.location || '',
     image: item.image || '',
